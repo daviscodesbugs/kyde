@@ -183,18 +183,38 @@ impl Kyde {
             .as_ref()
             .and_then(|p| p.file_name())
             .map_or_else(|| "/".to_string(), |s| s.to_string_lossy().into_owned());
-        // Changed files as a folder tree (root + everything expanded by rebuild_commit_view).
-        let mut visible = vec![tree::Row {
-            path: PathBuf::new(),
-            is_dir: true,
-            depth: 0,
-        }];
-        if self.commit_expanded.contains(&PathBuf::new()) {
-            for mut r in self.commit_tree.visible(&self.commit_expanded) {
-                r.depth += 1;
-                visible.push(r);
+        // Changed files as either a flat list (JetBrains-style, full relative paths) or the
+        // default folder tree (root + everything expanded by rebuild_commit_view).
+        let mut visible = if self.commit_flat {
+            // Flat list: one row per changed file, sorted by full path, no folder/root rows.
+            let mut files: Vec<PathBuf> = self.files.iter().map(|f| f.path.clone()).collect();
+            files.sort_by(|a, b| {
+                a.to_string_lossy()
+                    .to_lowercase()
+                    .cmp(&b.to_string_lossy().to_lowercase())
+            });
+            files
+                .into_iter()
+                .map(|path| tree::Row {
+                    path,
+                    is_dir: false,
+                    depth: 0,
+                })
+                .collect::<Vec<_>>()
+        } else {
+            let mut v = vec![tree::Row {
+                path: PathBuf::new(),
+                is_dir: true,
+                depth: 0,
+            }];
+            if self.commit_expanded.contains(&PathBuf::new()) {
+                for mut r in self.commit_tree.visible(&self.commit_expanded) {
+                    r.depth += 1;
+                    v.push(r);
+                }
             }
-        }
+            v
+        };
         // Filter the changed-files list by the search box: keep the root, files whose path
         // matches, and folders that contain a matching file.
         let query = self.commit_search.read(cx).text().trim().to_lowercase();
@@ -235,6 +255,16 @@ impl Kyde {
                         .unwrap_or_default()
                         .into()
                 };
+                // Flat list shows the file's directory dimmed after its name (top-level files
+                // have none). Tree mode never has a subtext — the folders carry the path.
+                let subtext: Option<SharedString> = if self.commit_flat && !is_root {
+                    r.path
+                        .parent()
+                        .filter(|p| !p.as_os_str().is_empty())
+                        .map(|p| p.to_string_lossy().into_owned().into())
+                } else {
+                    None
+                };
                 let expanded = self.commit_expanded.contains(&r.path);
                 let is_dir = r.is_dir;
                 let (p_act, p_check, p_ctx) = (r.path.clone(), r.path.clone(), r.path.clone());
@@ -248,6 +278,7 @@ impl Kyde {
                     selected,
                     name,
                     name_color,
+                    subtext,
                     Some(checked),
                     move |this, _e, _w, cx| {
                         if is_dir {
@@ -289,6 +320,49 @@ impl Kyde {
                     cx.notify();
                 }),
             );
+        // Flat-vs-tree toggle (JetBrains-style). Highlighted (primary) while flat is active;
+        // flips the preference and persists it to view.json so it survives restarts.
+        let flat = self.commit_flat;
+        let flat_btn = div()
+            .id("commit-flat-toggle")
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(22.0))
+            .rounded_md()
+            .hover(|s| s.bg(t.bg_light))
+            .cursor_pointer()
+            .tooltip(move |_w, cx| {
+                cx.new(|_| {
+                    Tip(if flat {
+                        "Show as tree".into()
+                    } else {
+                        "Show as flat list".into()
+                    })
+                })
+                .into()
+            })
+            .child(
+                svg()
+                    .path(if flat {
+                        "icons/list-tree.svg"
+                    } else {
+                        "icons/list.svg"
+                    })
+                    .size(px(15.0))
+                    .text_color(if flat { t.primary } else { t.line_number }),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _e, _w, cx| {
+                    this.commit_flat = !this.commit_flat;
+                    let mut prefs = view::ViewPrefs::load();
+                    prefs.commit_flat = this.commit_flat;
+                    prefs.save();
+                    cx.notify();
+                }),
+            );
         let search_header = div()
             .flex_none()
             .flex()
@@ -299,6 +373,7 @@ impl Kyde {
             .py_1p5()
             .text_size(px(theme::get().ui_font_size))
             .child(div().flex_1().min_w_0().child(self.commit_search.clone()))
+            .child(flat_btn)
             .child(collapse_btn);
         let search_hr = div().flex_none().h(px(1.0)).mx_1().bg(t.divider);
         let file_list = div()

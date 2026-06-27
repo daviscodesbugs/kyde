@@ -11,3 +11,5 @@ pub mod keymap;
 pub mod plugins;
 /// Recent-projects list ([`projects::Recents`]).
 pub mod projects;
+/// Small persisted view preferences ([`view::ViewPrefs`]).
+pub mod view;

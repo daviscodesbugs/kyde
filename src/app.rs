@@ -245,6 +245,7 @@ impl Kyde {
             commit_tree: tree::Tree::default(),
             commit_expanded: std::collections::HashSet::new(),
             commit_checked: std::collections::HashSet::new(),
+            commit_flat: view::ViewPrefs::load().commit_flat,
             current_diff: None,
             old_spans: Vec::new(),
             new_spans: Vec::new(),

@@ -51,6 +51,7 @@ use platform::{scratch, shellcmd};
 use kyde_config::keymap;
 use kyde_config::plugins;
 use kyde_config::projects;
+use kyde_config::view;
 use kyde_diff as diff;
 use kyde_git as git;
 use kyde_markdown as markdown;
@@ -543,6 +544,9 @@ struct Kyde {
     commit_tree: tree::Tree,
     commit_expanded: std::collections::HashSet<PathBuf>,
     commit_checked: std::collections::HashSet<PathBuf>,
+    /// Show changed files as a flat list of full relative paths instead of the folder tree
+    /// (JetBrains-style). Persisted in `view.json` via [`view::ViewPrefs`].
+    commit_flat: bool,
     current_diff: Option<FileDiff>,
     /// Syntax spans for the selected file's before/after content (cached on select,
     /// so the diff doesn't re-parse the whole file every render). Empty when the
@@ -1390,6 +1394,9 @@ impl gpui::AssetSource for Assets {
             "icons/check.svg" => include_bytes!("../assets/icons/check.svg"),
             "icons/search.svg" => include_bytes!("../assets/icons/search.svg"),
             "icons/chevron-down.svg" => include_bytes!("../assets/icons/chevron-down.svg"),
+            // Flat-vs-tree toggle for the changed-files panel.
+            "icons/list.svg" => include_bytes!("../assets/icons/list.svg"),
+            "icons/list-tree.svg" => include_bytes!("../assets/icons/list-tree.svg"),
             "icons/chevrons-up.svg" => include_bytes!("../assets/icons/chevrons-up.svg"),
             // Context-menu action icons.
             "icons/git-commit.svg" => include_bytes!("../assets/icons/git-commit.svg"),

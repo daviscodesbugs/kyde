@@ -21,6 +21,9 @@ pub fn item<V: 'static>(
     selected: bool,
     name: SharedString,
     name_color: kyde_color::Color,
+    // Optional dimmed text shown after the name (JetBrains flat-list directory path).
+    // `None` keeps the classic single-label tree row used by Browse/History/Rollback.
+    subtext: Option<SharedString>,
     checkbox: Option<bool>,
     on_activate: impl Fn(&mut V, &gpui::MouseDownEvent, &mut Window, &mut Context<V>) + 'static,
     on_check: impl Fn(&mut V, &mut Context<V>) + 'static,
@@ -87,6 +90,42 @@ pub fn item<V: 'static>(
             badge_inner(file_badge(path), 2.0)
         });
 
+    // The label column. Without a subtext it's the classic single flex-1 truncating label.
+    // With one (flat-list mode) the name sizes to content and the dimmed directory path takes
+    // the remaining width, truncating from the right — IntelliJ's flat changes list.
+    let label = if let Some(sub) = subtext {
+        div()
+            .flex()
+            .flex_row()
+            .items_baseline()
+            .flex_1()
+            .min_w_0()
+            .child(
+                div()
+                    .flex_none()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(name_color)
+                    .child(name),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .ml(px(8.0))
+                    .text_color(t.line_number)
+                    .child(sub),
+            )
+    } else {
+        div()
+            .flex_1()
+            .min_w_0()
+            .truncate()
+            .text_color(name_color)
+            .child(name)
+    };
+
     let content = div()
         .flex()
         .flex_row()
@@ -97,14 +136,7 @@ pub fn item<V: 'static>(
         .child(caret)
         .when_some(checkbox_el, gpui::ParentElement::child)
         .child(badge)
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_color(name_color)
-                .child(name),
-        );
+        .child(label);
 
     div()
         .flex()

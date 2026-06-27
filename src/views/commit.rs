@@ -186,12 +186,21 @@ impl Kyde {
         // Changed files as either a flat list (JetBrains-style, full relative paths) or the
         // default folder tree (root + everything expanded by rebuild_commit_view).
         let mut visible = if self.commit_flat {
-            // Flat list: one row per changed file, sorted by full path, no folder/root rows.
+            // Flat list: one row per changed file, sorted by filename (case-insensitive),
+            // with the full path as a tiebreaker for identically-named files. No folder/root rows.
             let mut files: Vec<PathBuf> = self.files.iter().map(|f| f.path.clone()).collect();
             files.sort_by(|a, b| {
-                a.to_string_lossy()
-                    .to_lowercase()
-                    .cmp(&b.to_string_lossy().to_lowercase())
+                let name = |p: &PathBuf| {
+                    p.file_name()
+                        .unwrap_or(p.as_os_str())
+                        .to_string_lossy()
+                        .to_lowercase()
+                };
+                name(a).cmp(&name(b)).then_with(|| {
+                    a.to_string_lossy()
+                        .to_lowercase()
+                        .cmp(&b.to_string_lossy().to_lowercase())
+                })
             });
             files
                 .into_iter()
